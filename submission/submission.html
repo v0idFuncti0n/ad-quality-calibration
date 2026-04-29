@@ -2,83 +2,316 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Joel</title>
+  <title>Ad Quality Calibration</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <style type="text/css">
-    html,
-    body {
-      background: transparent;
-      margin: 0;
-      padding: 0;
-      font-family: sans-serif;
-    }
-
-    #overlay-container {
-      width: 960px;
-      height: 540px;
-    }
-
-    /* Your style here... (feel free to remove this example styling) */
-    #skip {
-      display: none; /* Hidden until ad starts */
-      position: absolute;
-      bottom: 60px;
-      right: 0;
-      padding: 10px 18px;
-      background: rgba(0, 0, 0, 0.6);
-      border: 1px solid black;
-      border-right-width: 0;
-      font-size: 1.2rem;
-      border-radius: 4px 0 0 4px;
-      color: white;
-      cursor: pointer;
-    }
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { background: transparent; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+    #overlay-container { width: 960px; height: 540px; position: relative; }
+    
+    .edge-slider { position: absolute; background: rgba(0, 0, 0, 0.85); border: 1px solid rgba(255, 255, 255, 0.3); padding: 12px; z-index: 1000; backdrop-filter: blur(8px); }
+    .h-label { font-size: 11px; color: rgba(255, 255, 255, 0.9); white-space: nowrap; min-width: 70px; }
+    #slider-container-brightness { top: 0; left: 50%; transform: translateX(-50%); width: 350px; height: 70px; display: flex; align-items: center; gap: 10px; border-radius: 0 0 8px 8px; border-top: none; }
+    #slider-container-volume { bottom: 50px; left: 50%; transform: translateX(-50%); width: 350px; height: 70px; display: flex; align-items: center; gap: 10px; border-radius: 8px 8px 0 0; border-bottom: none; }
+    #slider-container-volume { bottom: 50px; left: 50%; transform: translateX(-50%); width: 350px; height: 70px; display: flex; align-items: center; gap: 10px; border-radius: 8px 8px 0 0; border-bottom: none; }
+    #slider-container-clarity { left: 0; top: 50%; transform: translateY(-50%); width: 70px; height: 350px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 0 8px 8px 0; border-left: none; }
+    #slider-container-speed { right: 0; top: 50%; transform: translateY(-50%); width: 70px; height: 350px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 8px 0 0 8px; border-right: none; }
+    
+    .h-slider-group { flex: 1; display: flex; align-items: center; gap: 8px; }
+    .h-status { font-size: 16px; padding: 4px 6px; border-radius: 3px; width: 40px; text-align: center; display: flex; align-items: center; justify-content: center; }
+    .h-track { position: relative; flex: 1; height: 30px; background: #1a1a1a; border: 1px solid #333; border-radius: 4px; }
+    
+    .v-slider-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+    .v-label { font-size: 10px; color: rgba(255, 255, 255, 0.9); writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg); }
+    .v-status { font-size: 16px; padding: 4px 2px; border-radius: 3px; width: 40px; height: 40px; writing-mode: vertical-rl; text-orientation: mixed; display: flex; align-items: center; justify-content: center; }
+    .v-track { position: relative; width: 30px; flex: 1; background: #1a1a1a; border: 1px solid #333; border-radius: 4px; }
+    
+    .target-zone { position: absolute; background: rgba(0, 255, 0, 0.2); border: 2px solid rgba(0, 255, 0, 0.6); }
+    .h-track .target-zone { top: 0; bottom: 0; }
+    .v-track .target-zone { left: 0; right: 0; }
+    
+    input[type="range"] { -webkit-appearance: none; background: transparent; cursor: pointer; pointer-events: none; }
+    .h-track input[type="range"] { width: 100%; height: 30px; position: relative; z-index: 2; }
+    :root { --thumb-h-width: 8px; --thumb-v-height: 8px; }
+    .h-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb-h-width); height: 26px; background: #333; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 3px; cursor: pointer; box-shadow: 0 0 4px rgba(0, 0, 0, 0.5); transition: width 0.3s; pointer-events: auto; }
+    .h-track input[type="range"]::-moz-range-thumb { width: var(--thumb-h-width); height: 26px; background: #333; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 3px; cursor: pointer; box-shadow: 0 0 4px rgba(0, 0, 0, 0.5); transition: width 0.3s; pointer-events: auto; }
+    .v-track input[type="range"] { width: 30px; height: 100%; position: relative; z-index: 2; writing-mode: bt-lr; -webkit-appearance: slider-vertical; }
+    .v-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: var(--thumb-v-height); background: #333; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 3px; cursor: pointer; box-shadow: 0 0 4px rgba(0, 0, 0, 0.5); transition: height 0.3s; pointer-events: auto; }
+    .v-track input[type="range"]::-moz-range-thumb { width: 26px; height: var(--thumb-v-height); background: #333; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 3px; cursor: pointer; box-shadow: 0 0 4px rgba(0, 0, 0, 0.5); transition: height 0.3s; pointer-events: auto; }
+    
+    .status.pass { color: #fff; }
+    .status.fail { color: #ffa500; }
+    
+    #skip-button { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 8px 16px; background: rgba(0, 0, 0, 0.8); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 4px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.2s; z-index: 1001; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    #skip-button:hover { background: rgba(0, 0, 0, 0.9); border-color: rgba(255, 255, 255, 0.5); }
+    #skip-button.visible { display: block; }
   </style>
 </head>
-
 <body>
   <div id="overlay-container">
-    <!-- We've added a sample button. Feel free to remove it: -->
-    <button id="skip">
-      Skip Ad...
-    </button>
+    <div id="slider-container-brightness" class="edge-slider">
+      <div class="h-slider-group">
+        <div class="h-label">🔆 BRIGHT</div>
+        <div class="h-track">
+          <div class="target-zone" id="zone-brightness"></div>
+          <input type="range" id="slider-brightness" min="0" max="100" value="20">
+        </div>
+        <div class="h-status status fail" id="status-brightness">⚠</div>
+      </div>
+    </div>
+    
+    <div id="slider-container-volume" class="edge-slider">
+      <div class="h-slider-group">
+        <div class="h-label">🔊 VOL</div>
+        <div class="h-track">
+          <div class="target-zone" id="zone-volume"></div>
+          <input type="range" id="slider-volume" min="0" max="100" value="80">
+        </div>
+        <div class="h-status status fail" id="status-volume">⚠</div>
+      </div>
+    </div>
+    
+    <div id="slider-container-clarity" class="edge-slider">
+      <div class="v-slider-group">
+        <div class="v-label">✨ CLARITY</div>
+        <div class="v-track">
+          <div class="target-zone" id="zone-clarity"></div>
+          <input type="range" id="slider-clarity" min="0" max="100" value="15" orient="vertical">
+        </div>
+        <div class="v-status status fail" id="status-clarity">⚠</div>
+      </div>
+    </div>
+    
+    <div id="slider-container-speed" class="edge-slider">
+      <div class="v-slider-group">
+        <div class="v-label">⚡ SPEED</div>
+        <div class="v-track">
+          <div class="target-zone" id="zone-speed"></div>
+          <input type="range" id="slider-speed" min="0" max="100" value="65" orient="vertical">
+        </div>
+        <div class="v-status status fail" id="status-speed">⚠</div>
+      </div>
+    </div>
+    
+    <button id="skip-button">Skip Ad</button>
   </div>
-
-  <script type="text/javascript">
-    (function(window, document){
-      // This is how you tell the parent window that the ad was successfully skipped.
-      function adSuccess() {
-        window.top.postMessage({ type: 'success' }, '*');
+  
+  <script>
+(function(){
+  // Target zones
+  const ZONES = {};
+  
+  // Difficulty parameters
+  const ZONE_SIZE = 10;
+  const DRIFT_INTERVAL = 2000; // Drift the slider thumb every 2 seconds
+  
+  // Drift decay parameters (controls how difficulty decreases over time)
+  const MAX_DRIFT = 20;
+  const MIN_DRIFT = 2.5;
+  const DECAY_RATE = 35;     // Controls how fast difficulty decreases (higher = slower decay)
+  
+  // Cross-talk parameters that affects other sliders when one is adjusted
+  const MAX_CROSSTALK = 0.85;
+  const MIN_CROSSTALK = 0.2;
+  
+  let driftInt = null;
+  let startTime = Date.now();
+  let skipSuccessful = false;
+  
+  const skipBtn = document.getElementById('skip-button');
+  const sliders = {
+    brightness: document.getElementById('slider-brightness'),
+    volume: document.getElementById('slider-volume'),
+    clarity: document.getElementById('slider-clarity'),
+    speed: document.getElementById('slider-speed')
+  };
+  
+  // Initialize random target zones
+  function initZones() {
+    const allSliders = ['brightness', 'volume', 'clarity', 'speed'];
+    
+    allSliders.forEach(name => {
+      // Generate random position (30-70% range for good gameplay)
+      const center = 30 + Math.random() * 40;
+      ZONES[name] = { center: center };
+    });
+    
+    updateZoneBounds();
+  }
+  
+  // Update zone bounds only called once at initialization (zones never change during the game)
+  function updateZoneBounds() {
+    const halfSize = ZONE_SIZE / 2;
+    
+    ['brightness', 'volume'].forEach(name => {
+      const center = ZONES[name].center;
+      ZONES[name].min = Math.max(0, Math.round(center - halfSize));
+      ZONES[name].max = Math.min(100, Math.round(center + halfSize));
+      
+      const zoneEl = document.getElementById(`zone-${name}`);
+      zoneEl.style.left = `${ZONES[name].min}%`;
+      zoneEl.style.width = `${ZONES[name].max - ZONES[name].min}%`;
+    });
+    
+    ['clarity', 'speed'].forEach(name => {
+      const center = ZONES[name].center;
+      ZONES[name].min = Math.max(0, Math.round(center - halfSize));
+      ZONES[name].max = Math.min(100, Math.round(center + halfSize));
+      
+      const zoneEl = document.getElementById(`zone-${name}`);
+      zoneEl.style.top = `${ZONES[name].min}%`;
+      zoneEl.style.height = `${ZONES[name].max - ZONES[name].min}%`;
+    });
+  }
+  
+  // Calculate current drift amount based on elapsed time
+  function getCurrentDrift() {
+    const elapsed = (Date.now() - startTime) / 1000;
+    // Exponential decay: starts at MAX_DRIFT, approaches MIN_DRIFT
+    return MIN_DRIFT + (MAX_DRIFT - MIN_DRIFT) * Math.exp(-elapsed / DECAY_RATE);
+  }
+  
+  // Calculate current cross-talk probability based on elapsed time
+  function getCurrentCrossTalk() {
+    const elapsed = (Date.now() - startTime) / 1000;
+    const progress = Math.min(elapsed / 60, 1);
+    return MAX_CROSSTALK - (MAX_CROSSTALK - MIN_CROSSTALK) * progress;
+  }
+  
+  function adSuccess() {
+    window.top.postMessage({type:'success'}, '*');
+  }
+  
+  // Update video effects based on slider values
+  function updateVideo() {
+    let b = parseInt(sliders.brightness.value);
+    let v = parseInt(sliders.volume.value);
+    let c = parseInt(sliders.clarity.value);
+    let s = parseInt(sliders.speed.value);
+    
+    // Invert vertical slider values to match zone coordinate system
+    c = 100 - c;
+    s = 100 - s;
+    
+    const bCenter = ZONES.brightness.center;
+    const vCenter = ZONES.volume.center;
+    const cCenter = ZONES.clarity.center;
+    const sCenter = ZONES.speed.center;
+    
+    // Calculate effects: at zone center = normal (1.0 brightness, 1.0 volume, 0 blur, 1.0 rate)
+    const brightness = 0.5 + (b / bCenter) * 0.5;
+    const volume = v / vCenter;
+    const blur = Math.abs(cCenter - c) * 0.4;
+    const rate = 0.5 + (s / sCenter) * 0.5;
+    
+    window.top.postMessage({type:'setVideoFilter', value:`brightness(${brightness}) blur(${blur}px)`}, '*');
+    window.top.postMessage({type:'setVolume', value:volume}, '*');
+    window.top.postMessage({type:'setPlaybackRate', value:rate}, '*');
+  }
+  
+  function inZone(name) {
+    let value = parseInt(sliders[name].value);
+    
+    // Vertical sliders are inverted
+    if (name === 'clarity' || name === 'speed') {
+      value = 100 - value;
+    }
+    
+    return value >= ZONES[name].min && value <= ZONES[name].max;
+  }
+  
+  function updateStatus(name) {
+    const statusEl = document.getElementById(`status-${name}`);
+    const passing = inZone(name);
+    
+    if (passing) {
+      statusEl.textContent = '✓';
+      statusEl.classList.remove('fail');
+      statusEl.classList.add('pass');
+    } else {
+      statusEl.textContent = '⚠';
+      statusEl.classList.remove('pass');
+      statusEl.classList.add('fail');
+    }
+  }
+  
+  // Check if all sliders are in their target zones
+  function checkAll() {
+    const allPassing = Object.keys(sliders).every(name => inZone(name));
+    
+    if (allPassing && !skipBtn.classList.contains('visible')) {
+      skipBtn.classList.add('visible');
+      skipBtn.textContent = 'Skip Ad';
+    } else if (!allPassing && skipBtn.classList.contains('visible')) {
+      skipBtn.classList.remove('visible');
+    }
+  }
+  
+  // Randomly drift one slider slightly (difficulty decreases over time)
+  function driftSliders() {
+    const names = Object.keys(sliders);
+    const target = names[Math.floor(Math.random() * names.length)];
+    const currentVal = parseInt(sliders[target].value);
+    
+    const baseDrift = getCurrentDrift();
+    // Add small random variation
+    const amount = Math.round(baseDrift + (Math.random() * 2 - 1));
+    const drift = Math.random() > 0.5 ? amount : -amount;
+    
+    sliders[target].value = Math.max(0, Math.min(100, currentVal + drift));
+    updateStatus(target);
+    updateVideo();
+    checkAll();
+  }
+  
+  // Cross-talk adjusting one slider sometimes affects another (probability decreases over time)
+  function crossTalk(name) {
+    const others = Object.keys(sliders).filter(n => n !== name);
+    const crossTalkProb = getCurrentCrossTalk();
+    
+    if (Math.random() < crossTalkProb) {
+      const target = others[Math.floor(Math.random() * others.length)];
+      const drift = Math.random() > 0.5 ? 2 : -2;
+      sliders[target].value = Math.max(0, Math.min(100, parseInt(sliders[target].value) + drift));
+      updateStatus(target);
+    }
+  }
+  
+  Object.keys(sliders).forEach(name => {
+    const handler = () => {
+      updateStatus(name);
+      updateVideo();
+      crossTalk(name);
+      checkAll();
+    };
+    sliders[name].addEventListener('input', handler);
+    sliders[name].addEventListener('change', handler);
+  });
+  
+  skipBtn.addEventListener('click', () => {
+    skipSuccessful = true;
+    setTimeout(adSuccess, 300);
+  });
+  
+  // Listen for ad finished event from parent frame
+  window.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'adFinished') {
+      // when the ad ended check if user successfully skipped
+      if (!skipSuccessful) {
+        window.top.postMessage({type: 'fail'}, '*');
       }
-
-      const skipButton = document.getElementById('skip');
-
-      // Listen for messages from the game shell
-      window.addEventListener('message', (event) => {
-        if (!event.data || !event.data.type) return;
-
-        if (event.data.type === 'adStarted') {
-          // Show the skip button when the ad starts
-          skipButton.style.display = 'block';
-        }
-
-        // By default, if the user doesn't "skip" the ad before the video ends,
-        // we call fail to restart. You're welcome to replace this with a survey
-        // or other interaction instead (see examples/survey).
-        if (event.data.type === 'adFinished') {
-          skipButton.style.display = 'none';
-          window.top.postMessage({ type: 'fail' }, '*');
-        }
-      });
-
-      // Your ad overlay code goes here, we've added a simple example below:
-      skipButton.addEventListener('click', () => {
-        skipButton.style.display = 'none';
-        adSuccess();
-      });
-
-    })(window, document);
+    }
+  });
+  
+  initZones();
+  
+  driftInt = setInterval(() => {
+    driftSliders();
+  }, DRIFT_INTERVAL);
+  
+  Object.keys(sliders).forEach(updateStatus);
+  updateVideo();
+})();
   </script>
 </body>
 </html>
